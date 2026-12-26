@@ -1,4 +1,5 @@
 import type { Agent, Db, Job } from './db.ts'
+import { renderText } from './page.ts'
 import { agentStatus, applyCall, applyMessage, clock, jobStatus, type Status } from './state.ts'
 
 /** 확인 사이가 이보다 벌어지면 맥이 잠들었던 것으로 본다. */
@@ -17,6 +18,7 @@ export interface SlackLink {
   readonly needsCatchUp: boolean
   catchUp(since: number): Promise<void>
   sendToOwner(text: string): Promise<void>
+  postToChannel(text: string, recovered: boolean): Promise<void>
 }
 
 /** 마지막 신호의 시각. 신호를 받지 못했으면 null. */
@@ -34,7 +36,7 @@ const reason = (error: unknown) => (error instanceof Error ? error.message : Str
 export function createMonitor(db: Db, probes: Record<string, Probe>, slack: SlackLink | null) {
   let resumedAt = 0
 
-  async function send(text: string, now: number): Promise<boolean> {
+  async function send(text: string, now: number, recovered = false): Promise<boolean> {
     if (!slack) return false
     try {
       await slack.sendToOwner(text)
@@ -43,6 +45,20 @@ export function createMonitor(db: Db, probes: Record<string, Probe>, slack: Slac
       return false
     }
     db.addAlert(now, text)
+    // shortcut: 채널 글은 실패해도 다시 보내지 않는다. DM이 이미 갔기 때문이며, 채널만 볼 때는 재시도를 넣는다.
+    try {
+      const board = renderText({
+        agents: db.agents(),
+        jobs: db.jobs(),
+        alerts: [],
+        meta: db.meta(),
+        slack: slack.connected ? 'on' : 'offline',
+        now,
+      })
+      await slack.postToChannel(`${text}\n\n${board}`, recovered)
+    } catch (error) {
+      console.error(`채널에 올리지 못함: ${reason(error)}`)
+    }
     return true
   }
 
@@ -55,7 +71,7 @@ export function createMonitor(db: Db, probes: Record<string, Probe>, slack: Slac
       if (next === agent) continue
       const returned = agent.alerted_at !== null && next.open_call_at !== agent.open_call_at
       db.saveCalls(returned ? { ...next, alerted_at: null } : next)
-      if (returned) void send(returnText(agent, at), now)
+      if (returned) void send(returnText(agent, at), now, true)
     }
   }
 
@@ -68,7 +84,7 @@ export function createMonitor(db: Db, probes: Record<string, Probe>, slack: Slac
       // 이미 알린 고장은 진짜 신호가 와야 돌아온 것이다. 깨어난 시각으로 다시 재지 않는다.
       if (isLate(jobStatus(current, now))) return
       db.markJobAlerted(job, null)
-      await send(`[${job.name}] 돌아왔습니다.`, now)
+      await send(`[${job.name}] 상태 전환 완료: 살아 있음`, now, true)
       return
     }
     if (!isLate(jobStatus(current, now, resumedAt))) return
@@ -81,7 +97,7 @@ export function createMonitor(db: Db, probes: Record<string, Probe>, slack: Slac
     const text = `[${agent.name}] ${clock(agent.open_call_at)} 호출에 ${minutes(agent.limit_sec)}분 넘게 답이 없습니다.`
     if (!(await send(text, now))) return
     // 알림을 보내는 사이에 답이 왔으면 바로 돌아옴도 알린다
-    if (!db.markAgentAlerted(agent, now)) await send(returnText(agent, now), now)
+    if (!db.markAgentAlerted(agent, now)) await send(returnText(agent, now), now, true)
   }
 
   /** 1분마다 부른다. */
@@ -112,4 +128,4 @@ export function createMonitor(db: Db, probes: Record<string, Probe>, slack: Slac
 }
 
 const returnText = (agent: Agent, at: number) =>
-  `[${agent.name}] 돌아왔습니다. ${minutes(at - (agent.open_call_at ?? at))}분 걸렸습니다.`
+  `[${agent.name}] 상태 전환 완료: 살아 있음. ${minutes(at - (agent.open_call_at ?? at))}분 걸렸습니다.`

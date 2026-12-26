@@ -1,4 +1,4 @@
-// 슬랙 글 받기와 해석, 놓친 글 읽기, DM 보내기. 글 본문은 돌려주지도, 로그에 남기지도 않는다. 규칙은 PROJECT.md 3번에 있다.
+// 슬랙 글 받기와 해석, 놓친 글 읽기, DM과 채널에 알리기. 글 본문은 돌려주지도, 로그에 남기지도 않는다. 규칙은 PROJECT.md 3번에 있다.
 import { SocketModeClient } from '@slack/socket-mode'
 import { WebAPIRateLimitedError, WebClient } from '@slack/web-api'
 
@@ -171,6 +171,11 @@ export function createSlack(options: SlackOptions) {
     },
     async sendToOwner(text: string): Promise<void> {
       await web.chat.postMessage({ channel: ownerId, text })
+    },
+    /** text를 비우고 첨부로만 보낸다. text가 있으면 클로드 연결이 새 글로 보고 답한다. */
+    async postToChannel(text: string, recovered: boolean): Promise<void> {
+      const color = recovered ? '#1f7a4d' : '#b3261e'
+      await web.chat.postMessage({ channel: channelId, attachments: [{ color, text, fallback: text }] })
     },
   }
 }

@@ -257,3 +257,13 @@ test('DM: 주인님에게 보내고, 실패하면 다시 시도하지 않고 던
   await assert.rejects(slack.sendToOwner('든든이 늦음'), /channel_not_found/)
   assert.equal(requests.length, 2)
 })
+
+test('채널 알림: 다른 AI가 새 글로 보지 않게 text 없이 첨부로만 보낸다', async (t) => {
+  const { slack, requests } = setup(t)
+
+  await slack.postToChannel('든든이 늦음', false)
+
+  assert.equal(requests[0]?.args.channel, CHANNEL)
+  assert.equal(requests[0]?.args.text, undefined)
+  assert.equal(JSON.parse(requests[0]!.args.attachments!)[0].text, '든든이 늦음')
+})

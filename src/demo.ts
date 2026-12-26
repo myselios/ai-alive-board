@@ -54,7 +54,7 @@ async function begin() {
 
   const down = new Set<string>()
   const probe = (name: string): Probe => async (now) => (down.has(name) ? null : now)
-  const slack = { connected: true, needsCatchUp: false, catchUp: async () => {}, sendToOwner: async () => {} }
+  const slack = { connected: true, needsCatchUp: false, catchUp: async () => {}, sendToOwner: async () => {}, postToChannel: async () => {} }
   const monitor = createMonitor(db, { bridge: probe('bridge'), server: probe('server') }, slack)
   await monitor.check(START)
   return { db, down, monitor, now: START }

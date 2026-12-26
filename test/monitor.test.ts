@@ -15,12 +15,14 @@ function setup() {
     UPDATE meta SET last_sync_at = ${DAY_START};
   `)
   const sent: string[] = []
+  const posted: { text: string; recovered: boolean }[] = []
   const signals = { bridge: true, server: true }
   const slack = {
     connected: true as boolean,
     needsCatchUp: false as boolean,
     catchUp: async (_since: number) => {},
     sendToOwner: async (text: string) => void sent.push(text),
+    postToChannel: async (text: string, recovered: boolean) => void posted.push({ text, recovered }),
   } satisfies SlackLink
   const probes = {
     bridge: async (now: number) => (signals.bridge ? now : null),
@@ -33,7 +35,7 @@ function setup() {
   }
   const call = () => monitor.onActivity({ at: now, calledIds: [1], speakerId: null }, now)
   const answer = () => monitor.onActivity({ at: now, calledIds: [], speakerId: 1 }, now)
-  return { db, sent, signals, slack, monitor, run, call, answer, sleep: (min: number) => (now += min * MIN), now: () => now }
+  return { db, sent, posted, signals, slack, monitor, run, call, answer, sleep: (min: number) => (now += min * MIN), now: () => now }
 }
 
 test('AI가 늦으면 1번, 돌아오면 1번만 알린다', async () => {
@@ -45,7 +47,31 @@ test('AI가 늦으면 1번, 돌아오면 1번만 알린다', async () => {
   t.answer()
   await t.run(5)
 
-  assert.deepEqual(t.sent, ['[든든이] 14:01 호출에 20분 넘게 답이 없습니다.', '[든든이] 돌아왔습니다. 60분 걸렸습니다.'])
+  assert.deepEqual(t.sent, ['[든든이] 14:01 호출에 20분 넘게 답이 없습니다.', '[든든이] 상태 전환 완료: 살아 있음. 60분 걸렸습니다.'])
+})
+
+test('늦음과 돌아옴을 그때의 전체 상태와 함께 채널에도 올린다', async () => {
+  const t = setup()
+  await t.run(1)
+  t.call()
+  await t.run(30)
+  t.answer()
+  await t.run(1)
+
+  assert.deepEqual(t.posted.map(({ recovered }) => recovered), [false, true])
+  assert.match(t.posted[0]!.text, /답이 없습니다[^]*🟠 든든이: 늦음[^]*🟢 리눅스 서버: 살아 있음/)
+  assert.match(t.posted[1]!.text, /상태 전환 완료[^]*🟢 든든이: 살아 있음/)
+})
+
+test('채널에 올리지 못해도 DM은 1번만 보낸다', async () => {
+  const t = setup()
+  t.slack.postToChannel = async () => {
+    throw new Error('not_in_channel')
+  }
+  t.call()
+  await t.run(40)
+
+  assert.equal(t.sent.length, 1)
 })
 
 test('기한 안에 답하면 알리지 않는다', async () => {
@@ -78,7 +104,7 @@ test('자동화가 끊기면 1번, 신호가 다시 오면 1번만 알린다', a
   t.signals.bridge = true
   await t.run(5)
 
-  assert.deepEqual(t.sent, ['[클로드 연결] 3분 넘게 꺼져 있습니다.', '[클로드 연결] 돌아왔습니다.'])
+  assert.deepEqual(t.sent, ['[클로드 연결] 3분 넘게 꺼져 있습니다.', '[클로드 연결] 상태 전환 완료: 살아 있음'])
 })
 
 test('서버 신호가 끊기면 15분을 넘긴 첫 확인에 알린다', async () => {
