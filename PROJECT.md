@@ -146,6 +146,7 @@ src/demo.ts     데모. 실제 판정 코드에 가짜 시간과 가짜 글을 �
 test/           위 파일별 테스트
 schema.sql      테이블
 launchd/        자동 실행 파일
+slack-manifest.json   슬랙 앱 설정
 ```
 
 ### 데이터베이스
@@ -346,13 +347,14 @@ orca worktree create --repo name:ai-alive-board --name state --issue 7 \
 | `OWNER_SLACK_ID` | 주인님 슬랙 ID |
 | `SLACK_CHANNEL_ID` | 지켜볼 채널 하나 |
 
-**슬랙 앱:** 기존 클로드 연결 앱을 쓰지 말고 새로 만든 뒤 Socket Mode를 켠다. 봇 권한은 `chat:write`와, 공개 채널이면 `channels:history`, 비공개 채널이면 `groups:history`. 이벤트는 각각 `message.channels`, `message.groups`. 앱을 채널에 초대해야 글을 받는다.
+**슬랙 앱:** 기존 클로드 연결 앱을 쓰지 말고 `slack-manifest.json`으로 새로 만든다. 지켜볼 채널이 공개 채널이라 공개 채널 권한만 넣었다. 봇 권한은 `chat:write`와, 공개 채널이면 `channels:history`, 비공개 채널이면 `groups:history`. 이벤트는 각각 `message.channels`, `message.groups`. 앱을 채널에 초대해야 글을 받는다.
 
 **초대하는 순서:** 이 앱은 채널의 모든 글을 받는다. 클로드가 안내문을 쓰고, 주인님이 채널에 먼저 올린 뒤 앱을 초대한다.
 
 **켜고 끄기** (클로드가 실행)
 ```bash
 npm ci
+mkdir -p data   # 로그가 data/board.log에 쌓임
 cp launchd/com.dg.ai-alive-board.plist ~/Library/LaunchAgents/
 launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.dg.ai-alive-board.plist   # 켜기
 launchctl kickstart -k gui/$(id -u)/com.dg.ai-alive-board                             # 새 코드로 다시 켜기
