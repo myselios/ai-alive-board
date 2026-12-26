@@ -45,21 +45,20 @@ export function createMonitor(db: Db, probes: Record<string, Probe>, slack: Slac
       return false
     }
     db.addAlert(now, text)
-    // shortcut: 채널 글은 실패해도 다시 보내지 않는다. DM이 이미 갔기 때문이며, 채널만 볼 때는 재시도를 넣는다.
+    // 기다리지 않는다. 기다리는 사이에 꺼지면 알린 시각이 남지 않아 DM이 다시 간다.
+    void postBoard(slack, text, now, recovered)
+    return true
+  }
+
+  // shortcut: 채널 글은 실패해도 다시 보내지 않는다. DM이 이미 갔기 때문이며, 채널만 볼 때는 재시도를 넣는다.
+  async function postBoard(link: SlackLink, text: string, now: number, recovered: boolean): Promise<void> {
+    const state = !link.connected ? 'offline' : link.needsCatchUp ? 'reading' : 'on'
+    const board = renderText({ agents: db.agents(), jobs: db.jobs(), alerts: [], meta: db.meta(), slack: state, now })
     try {
-      const board = renderText({
-        agents: db.agents(),
-        jobs: db.jobs(),
-        alerts: [],
-        meta: db.meta(),
-        slack: slack.connected ? 'on' : 'offline',
-        now,
-      })
-      await slack.postToChannel(`${text}\n\n${board}`, recovered)
+      await link.postToChannel(`${text}\n\n${board}`, recovered)
     } catch (error) {
       console.error(`채널에 올리지 못함: ${reason(error)}`)
     }
-    return true
   }
 
   /** 슬랙 글 하나를 반영한다. 저장이 끝난 뒤 돌아온다. */
