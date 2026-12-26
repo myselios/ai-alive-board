@@ -1,0 +1,16 @@
+{
+  "display_information": {
+    "name": "생존 알림판",
+    "description": "부른 AI가 제때 답하는지 확인합니다. 글 내용은 저장하지 않습니다."
+  },
+  "features": {
+    "bot_user": { "display_name": "alive-board", "always_online": false }
+  },
+  "oauth_config": {
+    "scopes": { "bot": ["channels:history", "chat:write"] }
+  },
+  "settings": {
+    "event_subscriptions": { "bot_events": ["message.channels"] },
+    "socket_mode_enabled": true
+  }
+}
