@@ -26,6 +26,9 @@ const KST = 9 * HOUR
 const NIGHT_START = 23 * HOUR
 const NIGHT_LENGTH = 8 * HOUR
 
+/** 한국 시간 "14:32". */
+export const clock = (at: number): string => new Date((at + KST) * 1000).toISOString().slice(11, 16)
+
 /** 두 시각 사이에서 한국 시간 23시~7시를 뺀 초. */
 function daytimeBetween(from: number, to: number): number {
   let night = 0
