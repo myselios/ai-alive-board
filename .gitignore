@@ -1,0 +1,7 @@
+node_modules/
+.env
+data/
+seed.local.sql
+progress.html
+prototype.html
+.DS_Store
