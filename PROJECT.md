@@ -134,16 +134,19 @@ flowchart LR
 | `http://localhost:8787/demo` | 가짜 데이터 화면. 캡처해서 레퍼런스 글에 넣음 |
 
 ```text
-src/index.ts    시작, 1분마다 확인, 화면 주소
+src/index.ts    시작, 1분마다 확인
+src/web.ts      화면 주소. 이 맥에서 온 요청만 받음
+src/monitor.ts  확인한 결과로 늦음과 돌아옴을 알리기
 src/state.ts    상태 판정. 시간을 인자로 받는 순수 함수
 src/slack.ts    글 받기와 해석, 놓친 글 읽기, DM 보내기
 src/probes.ts   클로드 연결과 서버 확인
 src/db.ts       데이터베이스 읽고 쓰기
-src/page.ts     화면
+src/page.ts     화면. 모양은 src/page.css
+src/demo.ts     데모. 실제 판정 코드에 가짜 시간과 가짜 글을 넣음
 test/           위 파일별 테스트
 schema.sql      테이블
 launchd/        자동 실행 파일
-scripts/progress.mjs   진행 대시보드 만들기
+slack-manifest.json   슬랙 앱 설정
 ```
 
 ### 데이터베이스
@@ -180,7 +183,8 @@ CREATE TABLE alerts (
 );
 CREATE TABLE meta (
   id INTEGER PRIMARY KEY CHECK (id = 1),
-  last_check_at INTEGER         -- 마지막으로 확인을 마친 시각
+  last_check_at INTEGER,         -- 마지막으로 확인을 마친 시각
+  last_sync_at INTEGER NOT NULL  -- 이때까지의 슬랙 글은 빠짐없이 읽음
 );
 ```
 
@@ -327,9 +331,9 @@ orca worktree create --repo name:ai-alive-board --name state --issue 7 \
 
 **진행 대시보드**
 - 기준은 깃허브 이슈 하나로 한다. 날짜와 할 일을 다른 곳에 따로 적지 않는다.
-- `npm run progress`가 `gh issue list`로 이슈를 읽어 `progress.html`을 만들고 연다.
+- `npm run progress`가 이슈를 읽어 `~/work/progress/`에 화면을 만들고 연다. 모든 프로젝트가 함께 쓰는 `progress-board` 스킬이며 이 맥에만 있다.
 - 단계, 할 일, 마감일, 지난 마감, 주인님 확인 여부를 보여준다.
-- 확인 버튼은 해당 `[확인]` 이슈를 연다. **주인님이 그 이슈를 닫으면** 다음 단계로 넘어간다.
+- 확인 버튼은 해당 `[확인]` 이슈를 연다. **주인님이 그 이슈를 닫으면** 그 단계가 끝난다.
 - 클로드는 `[확인]` 이슈를 닫지 않는다.
 
 ## 10. 자동 실행과 슬랙
@@ -343,13 +347,14 @@ orca worktree create --repo name:ai-alive-board --name state --issue 7 \
 | `OWNER_SLACK_ID` | 주인님 슬랙 ID |
 | `SLACK_CHANNEL_ID` | 지켜볼 채널 하나 |
 
-**슬랙 앱:** 기존 클로드 연결 앱을 쓰지 말고 새로 만든 뒤 Socket Mode를 켠다. 봇 권한은 `chat:write`와, 공개 채널이면 `channels:history`, 비공개 채널이면 `groups:history`. 이벤트는 각각 `message.channels`, `message.groups`. 앱을 채널에 초대해야 글을 받는다.
+**슬랙 앱:** 기존 클로드 연결 앱을 쓰지 말고 `slack-manifest.json`으로 새로 만든다. 지켜볼 채널이 공개 채널이라 공개 채널 권한만 넣었다. 봇 권한은 `chat:write`와, 공개 채널이면 `channels:history`, 비공개 채널이면 `groups:history`. 이벤트는 각각 `message.channels`, `message.groups`. 앱을 채널에 초대해야 글을 받는다.
 
 **초대하는 순서:** 이 앱은 채널의 모든 글을 받는다. 클로드가 안내문을 쓰고, 주인님이 채널에 먼저 올린 뒤 앱을 초대한다.
 
 **켜고 끄기** (클로드가 실행)
 ```bash
 npm ci
+mkdir -p data   # 로그가 data/board.log에 쌓임
 cp launchd/com.dg.ai-alive-board.plist ~/Library/LaunchAgents/
 launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.dg.ai-alive-board.plist   # 켜기
 launchctl kickstart -k gui/$(id -u)/com.dg.ai-alive-board                             # 새 코드로 다시 켜기
