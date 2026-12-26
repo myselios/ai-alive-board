@@ -36,6 +36,7 @@ const LABEL: Record<Shown, string> = {
   new: '첫 신호 대기',
   unknown: '알 수 없음',
 }
+const ICON: Record<Shown, string> = { alive: '🟢', late: '🟠', stopped: '🔴', new: '⚪', unknown: '⚪' }
 const SLACK_NOTE: Record<SlackState, string> = {
   none: '슬랙을 아직 연결하지 않아 AI의 답장을 볼 수 없습니다.',
   offline: '슬랙 연결이 끊겨 다시 접속하고 있습니다.',
@@ -133,6 +134,12 @@ function renderAlerts(alerts: Alert[], now: number): string {
 
 const DEMO_BAR = `<section class="demo" aria-label="데모 조작"><span>가짜 데이터로 움직이는 데모입니다. AI를 부르고 시간을 넘겨 보세요.</span>
 <div>${button('do=skip&id=1', '1분 뒤')}${button('do=skip&id=5', '5분 뒤')}${button('do=skip&id=30', '30분 뒤')}${button('do=reset', '처음으로')}</div></section>`
+
+/** 슬랙에 올릴 글. 화면과 같은 내용을 한 줄씩 적는다. */
+export function renderText(board: Board): string {
+  const items = [...board.agents.map((agent) => agentItem(agent, board)), ...board.jobs.map((job) => jobItem(job, board))]
+  return items.map(({ name, detail, status }) => `${ICON[status]} ${name}: ${LABEL[status]} (${detail})`).join('\n')
+}
 
 export function renderBoard(board: Board): string {
   const { alerts, meta, slack, now, demoDown } = board
