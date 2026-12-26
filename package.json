@@ -6,9 +6,9 @@
     "node": ">=26"
   },
   "scripts": {
-    "start": "node src/index.ts",
+    "start": "node --env-file-if-exists=.env src/index.ts",
     "test": "node --test",
-    "progress": "node scripts/progress.mjs"
+    "progress": "node ~/.claude/skills/progress-board/progress.mjs"
   },
   "dependencies": {
     "@slack/socket-mode": "^3.2.1",

@@ -186,3 +186,14 @@ test('늦음 알림을 보내는 사이에 답이 오면 돌아옴도 알리고,
   assert.equal(t.sent.length, 2)
   assert.equal(t.db.agents()[0]?.alerted_at, null)
 })
+
+test('슬랙 없이 돌다가 연결하면 연결 전의 글은 읽지 않는다', async () => {
+  const t = setup()
+  await createMonitor(t.db, {}, null).check(DAY_START + 60 * MIN)
+  const since: number[] = []
+  t.slack.catchUp = async (from) => void since.push(from)
+
+  await t.monitor.check(DAY_START + 70 * MIN)
+
+  assert.deepEqual(since, [DAY_START + 58 * MIN])
+})

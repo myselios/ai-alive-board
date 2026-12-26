@@ -92,6 +92,8 @@ export function createMonitor(db: Db, probes: Record<string, Probe>, slack: Slac
 
     await Promise.all(db.jobs().map((job) => checkJob(job, now)))
 
+    // 슬랙 없이 도는 동안은 볼 글이 없다. 나중에 연결할 때 그 전의 호출까지 알리지 않게 한다.
+    if (!slack) db.saveSync(now)
     if (slack?.connected) {
       try {
         if (woke || slack.needsCatchUp) await slack.catchUp(last_sync_at - SYNC_MARGIN)
