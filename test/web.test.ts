@@ -54,7 +54,7 @@ test('데모: 부르고 기한을 넘기면 늦음, 답하면 돌아옴을 한 �
   await press('do=reply&id=1')
   assert.equal(await headline(), '발견된 문제가 없습니다')
   assert.deepEqual(await alerts(), [
-    '[글쓰기 AI] 돌아왔습니다. 11분 걸렸습니다.',
+    '[글쓰기 AI] 상태 전환 완료: 살아 있음. 11분 걸렸습니다.',
     '[글쓰기 AI] 09:00 호출에 10분 넘게 답이 없습니다.',
   ])
 })
@@ -72,7 +72,7 @@ test('데모: 자동화를 끄면 늦음, 다시 켜면 돌아옴을 알린다',
 
   await press('do=up&id=server')
   await press('do=skip&id=1')
-  assert.deepEqual(await alerts(), ['[리눅스 서버] 돌아왔습니다.', '[리눅스 서버] 15분 넘게 맥에서 서버 신호를 받지 못했습니다.'])
+  assert.deepEqual(await alerts(), ['[리눅스 서버] 상태 전환 완료: 살아 있음', '[리눅스 서버] 15분 넘게 맥에서 서버 신호를 받지 못했습니다.'])
 })
 
 test('데모: 모르는 값은 무시한다', async () => {
